@@ -1,0 +1,36 @@
+content:
+  - name: posts
+    label: مدیریت نوشته‌ها
+    type: file
+    path: data/posts.json
+    fields:
+      - name: posts
+        label: نوشته‌ها و مقالات
+        type: object
+        list: true
+        fields:
+          - name: title
+            label: عنوان نوشته
+            type: string
+            required: true
+          - name: date
+            label: تاریخ انتشار
+            type: date
+          - name: category
+            label: دسته‌بندی
+            type: select
+            required: true
+            options:
+              values:
+                - value: p
+                  label: مطالب سیاسی
+                - value: s
+                  label: مطالب جامعه‌شناسی
+                - value: e
+                  label: مطالب اقتصادی
+                - value: d
+                  label: مطالب دیجیتال
+          - name: body
+            label: متن کامل نوشته
+            type: text
+            required: true
