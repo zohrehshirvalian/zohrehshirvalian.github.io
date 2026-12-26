@@ -1,3 +1,7 @@
+media:
+  input: uploads
+  output: /uploads
+
 content:
   - name: posts
     label: مدیریت نوشته‌ها
@@ -13,9 +17,16 @@ content:
             label: عنوان نوشته
             type: string
             required: true
+
+          - name: slug
+            label: نامک انگلیسی مقاله
+            type: string
+            required: true
+
           - name: date
             label: تاریخ انتشار
             type: date
+
           - name: category
             label: دسته‌بندی
             type: select
@@ -30,7 +41,38 @@ content:
                   label: مطالب اقتصادی
                 - value: d
                   label: مطالب دیجیتال
-          - name: body
-            label: متن کامل نوشته
+
+          - name: image
+            label: تصویر شاخص
+            type: image
+
+          - name: image_alt
+            label: متن جایگزین تصویر
+            type: string
+
+          - name: summary
+            label: خلاصه مطلب
             type: text
+
+          - name: body
+            label: متن کامل مقاله
+            type: rich-text
             required: true
+
+          - name: seo_title
+            label: عنوان سئو
+            type: string
+
+          - name: meta_description
+            label: توضیحات متا
+            type: text
+
+          - name: keywords
+            label: کلمات کلیدی
+            type: string
+            list: true
+
+          - name: published
+            label: نمایش در سایت
+            type: boolean
+            default: false
