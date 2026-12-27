@@ -1,38 +1,38 @@
-import json, re, html, math
+import json,re,html,math
 from pathlib import Path
-from datetime import date
 from urllib.parse import quote
 from xml.sax.saxutils import escape as xml
-ROOT=Path(__file__).resolve().parents[1]
-BASE='https://zohrehshirvalian.ir'
+ROOT=Path(__file__).resolve().parents[1]; BASE='https://zohrehshirvalian.ir'
 E=lambda x:html.escape(str(x or ''),quote=True)
-labels={'p':'مطالب سیاسی','s':'مطالب جامعه‌شناسی','e':'مطالب اقتصادی','d':'مطالب دیجیتال'}
-posts=[p for p in json.loads((ROOT/'data/posts.json').read_text()).get('posts',[]) if p.get('published') is True]
+posts=sorted([p for p in json.loads((ROOT/'data/posts.json').read_text())['posts'] if p.get('published') is True],key=lambda p:p.get('date',''),reverse=True)
+translations=json.loads((ROOT/'data/translations.json').read_text())
+labels={'fa':dict(p='مطالب سیاسی',s='مطالب جامعه‌شناسی',e='مطالب اقتصادی',d='مطالب دیجیتال'),'en':dict(p='Politics',s='Sociology',e='Economics',d='Digital')}
 seen=set()
 for p in posts:
- s=p.get('slug','')
- if not re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*',s) or s in seen: raise ValueError('Invalid or duplicate slug: '+s)
- seen.add(s)
-posts.sort(key=lambda p:p.get('date',''),reverse=True)
-def url(p):return '/articles/'+p['slug']+'/'
+ s=p['slug']; assert re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*',s) and s not in seen; seen.add(s)
+def url(p,l):return ('/en' if l=='en' else '')+'/articles/'+p['slug']+'/'
 def image(p):
- s=p.get('image') or ''
- return '/'+quote(s.lstrip('/'),safe='/') if s.startswith(('/uploads/','uploads/')) and '..' not in s.split('/') else ''
-def body(p):
- return ''.join('<p>'+E(x).replace('\n','<br>')+'</p>' for x in re.split(r'\n\s*\n',p.get('body','')) if x.strip())
-
-def mins(p):return max(1,math.ceil(len(re.sub('<[^>]+>',' ',body(p)).split())/200))
-def card(p):
- im=image(p); return f'<article class="post" data-type="{E(p.get("category","d"))}">'+(f'<img class="cover" src="{E(im)}" alt="{E(p.get("image_alt"))}" loading="lazy">' if im else '')+f'<div><small>{E(labels.get(p.get("category"),""))} · <time datetime="{E(p.get("date"))}">{E(p.get("date"))}</time> · {mins(p)} دقیقه مطالعه</small><h3><a href="{url(p)}">{E(p.get("title"))}</a></h3><p>{E(p.get("summary"))}</p><a class="pill" href="{url(p)}" data-fa="مطالعه نوشته" data-en="Read article">مطالعه نوشته</a></div></article>'
-css='''@import url('https://cdn.jsdelivr.net/npm/vazirmatn@33.0.3/Vazirmatn-font-face.css');*{box-sizing:border-box}body{margin:0;background:#faf7f2;color:#29213d;font:16px/2 Vazirmatn,Tahoma,sans-serif}main,nav{max-width:780px;margin:auto;padding:24px}nav{display:flex;justify-content:space-between;border-bottom:1px solid #ded4e8}a{color:#694594}h1{font-size:clamp(28px,5vw,44px);line-height:1.5}small{color:#7951a8}img{max-width:100%;height:auto;border-radius:16px}article{overflow-wrap:anywhere}button{font:inherit;border:1px solid #cdbbdf;background:white;border-radius:24px;padding:8px 18px;cursor:pointer}aside{border-top:1px solid #ded4e8;margin-top:40px;padding-top:20px}pre{overflow:auto}table{display:block;overflow:auto}'''
+ s=p.get('image') or '';return '/'+quote(s.lstrip('/'),safe='/') if s.startswith(('/uploads/','uploads/')) and '..' not in s.split('/') else ''
+def localized(p,l):return {**p,**translations[p['slug']]['fields']} if l=='en' else p
+def mins(p):return max(1,math.ceil(len(p.get('body','').split())/200))
+def card(p,l):
+ q=localized(p,l); im=image(p);return f'<article class="post" data-language="{l}" data-type="{E(p.get("category","d"))}"'+(' style="display:none"' if l=='en' else '')+'>'+ (f'<img class="cover" src="{E(im)}" alt="{E(q.get("image_alt"))}" loading="lazy">' if im else '')+f'<div><small>{E(labels[l].get(p.get("category"),""))} · {E(p.get("date"))}</small><h3><a href="{url(p,l)}">{E(q["title"])}</a></h3><p>{E(q.get("summary"))}</p><a class="pill" href="{url(p,l)}">'+('Read article' if l=='en' else 'مطالعه نوشته')+'</a></div></article>'
+css='''@import url('https://cdn.jsdelivr.net/npm/vazirmatn@33.0.3/Vazirmatn-font-face.css');*{box-sizing:border-box}body{margin:0;background:#faf7f2;color:#29213d;font:17px/2 Vazirmatn,Tahoma,sans-serif}main,nav{max-width:820px;margin:auto;padding:24px}header{position:sticky;top:0;background:#faf7f2f5;z-index:2;border-bottom:1px solid #ded4e8}nav{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-block:12px}a{color:#694594}h1{font-size:clamp(28px,5vw,44px);line-height:1.5}small{color:#7951a8}img{max-width:100%;height:auto;border-radius:16px}.cover{width:100%;margin:20px 0}.author{display:flex;align-items:center;gap:12px}.author img{width:54px;height:54px;object-fit:cover;border-radius:50%}article{overflow-wrap:anywhere}button{font:inherit;border:1px solid #cdbbdf;background:white;border-radius:24px;padding:8px 18px;cursor:pointer}aside{background:#eee7f5;border-radius:16px;margin-top:30px;padding:20px}#progress{height:3px;background:#7951a8;width:0}h2,h3{scroll-margin-top:100px}pre{overflow:auto}table{display:block;overflow:auto}'''
+import markdown
 for p in posts:
- title=E(p['title']); desc=E(p.get('meta_description') or p.get('summary')); canonical=BASE+url(p); im=image(p); dt=p.get('date',''); schema={'@context':'https://schema.org','@type':'Article','headline':p['title'],'description':p.get('meta_description') or p.get('summary',''),'author':{'@type':'Person','name':'Zohreh Shirvalian','url':BASE},'mainEntityOfPage':canonical,'inLanguage':'fa'}
- if dt:schema['datePublished']=dt
- if im:schema['image']=BASE+im
- related=''.join(f'<p><a href="{url(q)}">{E(q["title"])}</a></p>' for q in posts if q is not p and q.get('category')==p.get('category'))
- schema_text=json.dumps(schema,ensure_ascii=False).replace('<','\\u003c')
- page=f'''<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{E(p.get('seo_title') or p['title'])}</title><meta name="description" content="{desc}"><link rel="canonical" href="{canonical}"><meta property="og:title" content="{title}"><meta property="og:description" content="{desc}"><meta property="og:url" content="{canonical}"><meta property="og:type" content="article">'''+(f'<meta property="og:image" content="{BASE+im}">' if im else '')+f'''<script type="application/ld+json">{schema_text}</script><style>{css}</style></head><body><nav><a href="/">زهره شیرولیان</a><a href="/#journal">بازگشت به نوشته‌ها</a></nav><main><small>{E(labels.get(p.get('category'),''))} · <time datetime="{E(dt)}">{E(dt)}</time> · {mins(p)} دقیقه مطالعه</small><h1>{title}</h1><p>نویسنده: زهره شیرولیان</p>'''+(f'<img src="{E(im)}" alt="{E(p.get("image_alt"))}">' if im else '')+f'''<article>{body(p)}</article><button id="share">اشتراک‌گذاری / کپی لینک</button><span id="status" role="status"></span>'''+(f'<aside><h2>مطالب مرتبط</h2>{related}</aside>' if related else '')+'''</main><script>document.querySelectorAll('time').forEach(t=>{if(t.dateTime){const d=new Date(t.dateTime+'T12:00:00Z');if(!isNaN(d))t.textContent=new Intl.DateTimeFormat('fa-IR',{dateStyle:'long',timeZone:'UTC'}).format(d)}});document.querySelector('#share').onclick=async()=>{try{if(navigator.share){await navigator.share({title:document.title,url:location.href})}else{await navigator.clipboard.writeText(location.href);document.querySelector('#status').textContent=' لینک کپی شد'}}catch(e){if(e.name!=='AbortError')prompt('لینک مقاله',location.href)}};</script></body></html>'''
- dest=ROOT/url(p).strip('/')/'index.html';dest.parent.mkdir(parents=True,exist_ok=True);dest.write_text(page)
-index=ROOT/'index.html';s=index.read_text(); marker='<!-- GENERATED POSTS -->'; end='<!-- END GENERATED POSTS -->';s=re.sub(re.escape(marker)+'.*?'+re.escape(end),lambda _:marker+''.join(map(card,posts))+end,s,flags=re.S);index.write_text(s)
-(ROOT/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join('<url><loc>'+xml(u)+'</loc></url>' for u in [BASE+'/']+[BASE+url(p) for p in posts])+'</urlset>')
+ for l in ('fa','en'):
+  q=localized(p,l); en=l=='en'; other='fa' if en else 'en'; tr=lambda fa,eng:eng if en else fa
+  canonical=BASE+url(p,l); im=image(p); desc=q.get('meta_description') or q.get('summary',''); title=q['title']; dt=p.get('date','')
+  # Escape raw HTML before rendering Markdown from CMS.
+  content=markdown.markdown(html.escape(q.get('body',''),quote=False),extensions=['extra','toc'])
+  # Restrict active links in authored Markdown.
+  content=re.sub(r'\b(href|src)="(?!https?://|/|#|mailto:)[^"]*"',r'\1="#"',content,flags=re.I)
+  schema={'@context':'https://schema.org','@type':'Article','headline':title,'description':desc,'author':{'@type':'Person','name':'Zohreh Shirvalian','url':BASE},'mainEntityOfPage':canonical,'inLanguage':l,'datePublished':dt}
+  if im:schema['image']=BASE+im
+  related=''.join(f'<p><a href="{url(r,l)}">{E(localized(r,l)["title"])}</a></p>' for r in posts if r is not p and r.get('category')==p.get('category'))
+  author=tr('زهره شیرولیان','Zohreh Shirvalian'); schema_text=json.dumps(schema,ensure_ascii=False).replace('<','\\u003c')
+  page=f'''<!doctype html><html lang="{l}" dir="{tr('rtl','ltr')}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{E(q.get('seo_title') or title)}</title><meta name="description" content="{E(desc)}"><link rel="canonical" href="{canonical}"><link rel="alternate" hreflang="fa" href="{BASE+url(p,'fa')}"><link rel="alternate" hreflang="en" href="{BASE+url(p,'en')}"><meta property="og:title" content="{E(title)}"><meta property="og:description" content="{E(desc)}"><meta property="og:url" content="{canonical}"><meta property="og:type" content="article">'''+(f'<meta property="og:image" content="{BASE+im}">' if im else '')+f'''<script type="application/ld+json">{schema_text}</script><style>{css}</style></head><body><header><nav><a href="/?lang={l}">{author}</a><a href="/?lang={l}#journal">{tr('بازگشت به نوشته‌ها','Back to writing')}</a><a href="{url(p,other)}" hreflang="{other}">{tr('English','فارسی')}</a></nav><div id="progress"></div></header><main><small>{E(labels[l].get(p.get('category'),''))} · <time datetime="{E(dt)}">{E(dt)}</time> · {mins(q)} {tr('دقیقه مطالعه','min read')}</small><h1>{E(title)}</h1><div class="author"><img src="/profile.jpg" alt=""><span>{author}</span></div>'''+(f'<img class="cover" src="{E(im)}" alt="{E(q.get("image_alt"))}">' if im else '')+f'''<aside id="toc" hidden><strong>{tr('فهرست مطالب','Contents')}</strong><ol></ol></aside><article>{content}</article><button id="share">{tr('کپی لینک','Copy link')}</button> <button onclick="scrollTo({{top:0,behavior:'smooth'}})">{tr('بازگشت به بالا','Back to top')}</button><span id="status" role="status"></span><aside><div class="author"><img src="/profile.jpg" alt=""><div><strong>{author}</strong><p>{tr('پژوهشگر علوم سیاسی و کارشناس محتوا و سئو','Political science researcher and content & SEO specialist')}</p><a href="/ ?lang={l}">{tr('پروفایل نویسنده','Author profile')}</a></div></div></aside>'''+(f'<aside><h2>{tr("مطالب مرتبط","Related articles")}</h2>{related}</aside>' if related else '')+f'''</main><script>document.querySelectorAll('time').forEach(t=>{{const d=new Date(t.dateTime+'T12:00:00Z');if(!isNaN(d))t.textContent=new Intl.DateTimeFormat('{tr('fa-IR','en-GB')}',{{dateStyle:'long',timeZone:'UTC'}}).format(d)}});addEventListener('scroll',()=>document.querySelector('#progress').style.width=100*scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight)+'%');document.querySelector('#share').onclick=async()=>{{try{{await navigator.clipboard.writeText(location.href);document.querySelector('#status').textContent={json.dumps(tr('لینک کپی شد','Link copied'))}}}catch(e){{prompt('URL',location.href)}}}};document.querySelectorAll('article h2,article h3').forEach((h,i)=>{{if(!h.id)h.id='heading-'+i;const li=document.createElement('li'),a=document.createElement('a');a.href='#'+h.id;a.textContent=h.textContent;li.append(a);document.querySelector('#toc ol').append(li);document.querySelector('#toc').hidden=false}});</script></body></html>'''
+  dest=ROOT/url(p,l).strip('/')/'index.html';dest.parent.mkdir(parents=True,exist_ok=True);dest.write_text(page.replace('/ ?lang=','/?lang='))
+index=ROOT/'index.html';s=index.read_text();marker='<!-- GENERATED POSTS -->';end='<!-- END GENERATED POSTS -->';assert marker in s and end in s;s=re.sub(re.escape(marker)+'.*?'+re.escape(end),lambda _:marker+''.join(card(p,l) for p in posts for l in ('fa','en'))+end,s,flags=re.S);index.write_text(s)
+(ROOT/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join('<url><loc>'+xml(u)+'</loc></url>' for u in [BASE+'/']+[BASE+url(p,l) for p in posts for l in ('fa','en')])+'</urlset>')
 (ROOT/'robots.txt').write_text('User-agent: *\nAllow: /\nSitemap: '+BASE+'/sitemap.xml\n')
